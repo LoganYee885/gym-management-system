@@ -1,0 +1,101 @@
+@startuml
+' ============================================================
+' 业务流程8: 训练记录管理流程
+' ============================================================
+skinparam activityBackgroundColor #E8EAF6
+skinparam activityBorderColor #3949AB
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+
+title **训练记录管理流程**
+
+|会员端|
+start
+:会员登录系统;
+:点击导航栏"训练记录";
+
+|系统|
+:GET /api/member/training-records\n加载会员所有训练记录\nORDER BY record_date DESC;
+
+|会员端|
+:展示训练记录列表\n每行显示:\n• 训练日期\n• 训练动作\n• 组数 × 次数\n• 重量(kg)\n• 时长(分钟)\n• 备注\n• 编辑/删除按钮;
+
+if (操作类型?) then (新增记录)
+  :点击"添加训练记录"按钮;
+  :填写训练表单:
+  • 训练动作（必填，如"卧推"）
+  • 组数（如 4）
+  • 次数（如 12）
+  • 重量 kg（如 60）
+  • 时长 分钟（如 45）
+  • 训练日期（默认今天）
+  • 备注（可选）;
+
+  :点击"保存";
+
+  |系统|
+  :POST /api/member/training-records;
+
+  :INSERT INTO training_record\n(member_id, exercise, sets, reps,\n weight, duration_minutes,\n notes, record_date);
+
+  :返回新增成功;
+
+  |会员端|
+  :提示"训练记录添加成功";
+  :刷新列表;
+
+elseif (编辑记录?)
+  :点击某条记录的"编辑"按钮;
+  :修改表单数据;
+
+  |系统|
+  :PUT /api/member/training-records/{id}\n{ exercise, sets, reps, weight, ... };
+
+  :UPDATE training_record SET ...\nWHERE id = ? AND member_id = ?;
+
+  :返回更新成功;
+
+  |会员端|
+  :提示"修改成功";
+  :刷新列表;
+
+else (删除记录?)
+  :点击某条记录的"删除"按钮;
+  :弹出确认对话框;
+
+  if (确认删除?) then (否)
+    stop
+  else (是)
+  endif
+
+  |系统|
+  :DELETE /api/member/training-records/{id};
+
+  :DELETE FROM training_record\nWHERE id = ? AND member_id = ?;
+
+  :返回删除成功;
+
+  |会员端|
+  :提示"删除成功";
+  :该条记录从列表移除;
+endif
+
+|管理员端|
+:管理员登录系统;
+:点击导航栏"训练记录管理";
+
+|系统|
+:GET /api/admin/training-records?\npage=1&pageSize=10&memberId=?\n加载所有会员训练记录;
+
+:SQL 查询:\nSELECT tr.*, m.name AS member_name\nFROM training_record tr\nJOIN member m ON tr.member_id = m.id\n[WHERE tr.member_id = ?]\nORDER BY tr.record_date DESC;
+
+|管理员端|
+:查看全平台训练记录;
+:可按会员筛选;
+:分页浏览;
+
+stop
+@enduml

@@ -1,0 +1,108 @@
+@startuml
+' ============================================================
+' 业务流程5: AI 健身助手对话流程
+' ============================================================
+skinparam activityBackgroundColor #E0F7FA
+skinparam activityBorderColor #00838F
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+
+title **AI 健身助手多轮对话流程**
+
+|会员端|
+start
+:会员登录系统;
+:点击导航栏"AI 助手";
+
+|系统|
+:GET /api/member/chat/sessions\n加载历史会话列表\nORDER BY update_time DESC;
+
+|会员端|
+:展示左侧会话列表\n+ "新建对话"按钮;
+
+if (有历史会话?) then (是)
+  :点击某个历史会话;
+
+  |系统|
+  :GET /api/member/chat/sessions/{id}/messages\n加载该会话所有消息\nORDER BY create_time ASC;
+
+  |会员端|
+  :展示对话历史\n用户消息（蓝色气泡，右对齐）\nAI 消息（灰色气泡，左对齐）;
+
+else (否)
+  :展示欢迎页面\nAI 提示卡片;
+endif
+
+|会员端|
+:在输入框输入健身问题\n例如: "如何制定减脂计划?";
+
+:点击"发送"按钮\n或按 Enter 键;
+
+:输入框禁用\n显示 loading 状态;
+
+|系统 —— 后端|
+:POST /api/member/chat/ask\n{ sessionId: N|null, message: "..." };
+
+:从 JWT token 解析 memberId;
+
+if (sessionId == null?) then (是 —— 新会话)
+  :INSERT INTO chat_session\n(member_id, title="新对话");
+
+  :返回 sessionId;
+else (否)
+  :使用已有 sessionId;
+endif
+
+:INSERT INTO chat_message\n(session_id, role='USER',\n content=用户消息);
+
+:===== 构建对话上下文 =====;
+
+:查询该会话最近 20 条消息\nSELECT * FROM chat_message\nWHERE session_id = ?\nORDER BY create_time DESC LIMIT 20;
+
+:构建 messages[] 数组\n每条包含 role + content;
+
+:组装 DeepSeek API 请求体:\n{\n  model: "deepseek-chat",\n  messages: [\n    {role:"system", content:"你是健身房AI助手"},\n    ...最近20条历史消息,\n    {role:"user", content: 当前消息}\n  ]\n};
+
+:===== 调用 DeepSeek API =====;
+
+:POST https://api.deepseek.com/v1/chat/completions\nAuthorization: Bearer {apiKey};
+
+if (API 调用成功?) then (是)
+  :解析响应 JSON\n提取 choices[0].message.content;
+
+  :INSERT INTO chat_message\n(session_id, role='ASSISTANT',\n content=AI回复);
+
+  if (新会话?) then (是)
+    :取首条用户消息前20字\nUPDATE chat_session SET title = 截取内容;
+  endif
+
+  :返回 { reply: AI回复, sessionId };\n\n\n
+
+else (否 —— 网络异常/超时)
+  :捕获异常:
+  • SocketTimeoutException
+  • ConnectException
+  • IOException;
+
+  :返回降级回复:
+  "AI 助手暂时无法连接，请稍后重试"
+  或 "网络连接异常，请检查网络后重试"
+  等 6 种友好文案;
+endif
+
+|会员端|
+:输入框恢复可用;
+:对话列表追加 AI 回复气泡;
+:Markdown 渲染（代码高亮/列表/加粗）;
+:自动滚动到底部;
+
+if (需要继续追问?) then (是)
+  :返回输入框，继续输入;
+else (否)
+  stop
+endif
+
+@enduml

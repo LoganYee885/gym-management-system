@@ -1,0 +1,275 @@
+@startuml
+' ============================================================
+' UML 类图: 健身房管理系统实体类及关系
+' ============================================================
+skinparam classBackgroundColor #E3F2FD
+skinparam classBorderColor #1565C0
+skinparam classFontSize 13
+skinparam packageBackgroundColor #FFF9C4
+skinparam packageBorderColor #F57F17
+skinparam packageFontSize 14
+skinparam packageFontStyle bold
+skinparam arrowColor #546E7A
+
+title **健身房管理系统 —— 实体类图（共 15 个实体）**
+
+' ============================================================
+' 用户与员工包
+' ============================================================
+package "用户与员工" #E8EAF6 {
+    class Member {
+        - Long id <<PK, AUTO>>
+        - String username
+        - String password
+        - String name
+        - String phone
+        - Integer age
+        - String gender
+        - String cardType
+        - LocalDate cardExpire
+        - String avatar
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+    }
+
+    class Admin {
+        - Long id <<PK, AUTO>>
+        - String username
+        - String password
+        - String name
+        - String phone
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+    }
+
+    class Employee {
+        - Long id <<PK, AUTO>>
+        - String name
+        - String phone
+        - String position
+        - BigDecimal salary
+        - LocalDate hireDate
+        - String avatar
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+    }
+}
+
+' ============================================================
+' 健身业务包
+' ============================================================
+package "健身业务" #E0F2F1 {
+    class Course {
+        - Long id <<PK, AUTO>>
+        - String name
+        - Long coachId <<FK→Employee>>
+        - String time
+        - Integer capacity
+        - BigDecimal price
+        - String description
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+        --
+        <<transient>>
+        - String coachName
+        - Integer enrolledCount
+    }
+
+    class Equipment {
+        - Long id <<PK, AUTO>>
+        - String name
+        - Integer quantity
+        - String status
+        - String location
+        - LocalDate purchaseDate
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+    }
+
+    class Enrollment {
+        - Long id <<PK, AUTO>>
+        - Long memberId <<FK→Member>>
+        - Long courseId <<FK→Course>>
+        - LocalDateTime enrollTime
+        - String status
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+        --
+        <<transient>>
+        - String memberName
+        - String courseName
+    }
+
+    class CheckIn {
+        - Long id <<PK, AUTO>>
+        - Long memberId <<FK→Member>>
+        - LocalDate checkInDate
+        - LocalTime checkInTime
+        - LocalDateTime createTime
+        --
+        <<transient>>
+        - String memberName
+    }
+
+    class TrainingRecord {
+        - Long id <<PK, AUTO>>
+        - Long memberId <<FK→Member>>
+        - String exercise
+        - Integer sets
+        - Integer reps
+        - Double weight
+        - Integer durationMinutes
+        - String notes
+        - LocalDate recordDate
+        - LocalDateTime createTime
+        --
+        <<transient>>
+        - String memberName
+    }
+
+    class PtBooking {
+        - Long id <<PK, AUTO>>
+        - Long memberId <<FK→Member>>
+        - Long coachId <<FK→Employee>>
+        - LocalDate bookingDate
+        - String timeSlot
+        - String status
+        - String notes
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+        --
+        <<transient>>
+        - String memberName
+        - String coachName
+    }
+}
+
+' ============================================================
+' 运营管理包
+' ============================================================
+package "运营管理" #FFF3E0 {
+    class MembershipRenewal {
+        - Long id <<PK, AUTO>>
+        - Long memberId <<FK→Member>>
+        - String oldCardType
+        - String newCardType
+        - Integer renewDuration
+        - BigDecimal amount
+        - String status
+        - String remark
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+        --
+        <<transient>>
+        - String memberName
+    }
+
+    class Notification {
+        - Long id <<PK, AUTO>>
+        - Long memberId <<FK→Member, nullable>>
+        - String title
+        - String content
+        - String type
+        - LocalDateTime createTime
+        --
+        <<transient>>
+        - Boolean isRead
+    }
+
+    class NotificationRead {
+        - Long id <<PK, AUTO>>
+        - Long notificationId <<FK→Notification>>
+        - Long memberId <<FK→Member>>
+        - Boolean isRead
+        - LocalDateTime readTime
+    }
+
+    class OperationLog {
+        - Long id <<PK, AUTO>>
+        - Long adminId <<FK→Admin>>
+        - String adminName
+        - String action
+        - String targetType
+        - Long targetId
+        - String detail
+        - String ip
+        - LocalDateTime createTime
+    }
+}
+
+' ============================================================
+' AI 助手包
+' ============================================================
+package "AI 助手" #F3E5F5 {
+    class ChatSession {
+        - Long id <<PK, AUTO>>
+        - Long memberId <<FK→Member>>
+        - String title
+        - LocalDateTime createTime
+        - LocalDateTime updateTime
+    }
+
+    class ChatMessage {
+        - Long id <<PK, AUTO>>
+        - Long sessionId <<FK→ChatSession>>
+        - String role
+        - String content
+        - LocalDateTime createTime
+    }
+}
+
+' ============================================================
+' 关系连线
+' ============================================================
+
+' Member 的关联
+Member "1" --> "0..*" CheckIn : 签到记录
+Member "1" --> "0..*" TrainingRecord : 训练记录
+Member "1" --> "0..*" MembershipRenewal : 续费申请
+Member "1" --> "0..*" PtBooking : 私教预约
+Member "1" --> "0..*" Enrollment : 课程报名
+Member "1" --> "0..*" ChatSession : AI 对话会话
+Member "1" --> "0..*" NotificationRead : 通知已读状态
+
+' Employee 的关联
+Employee "1" --> "0..*" Course : 授课课程\n(coachId)
+Employee "1" --> "0..*" PtBooking : 被预约私教\n(coachId)
+
+' Course 的关联
+Course "1" --> "0..*" Enrollment : 报名记录
+
+' Admin 的关联
+Admin "1" --> "0..*" OperationLog : 操作记录
+
+' ChatSession 的关联
+ChatSession "1" --> "0..*" ChatMessage : 对话消息
+
+' Notification 的关联
+Notification "1" --> "0..*" NotificationRead : 已读记录
+
+' Notification 与 Member 的特殊关系（memberId=NULL 表示全员通知）
+Notification ..> Member : memberId=NULL 时\n为全员通知
+
+note right of Member
+  <b>核心实体</b>
+  关联 7 个子表，贯穿
+  健身业务 / 运营管理 / AI 助手
+  三大模块
+end note
+
+note right of PtBooking
+  <b>双 FK 实体</b>
+  memberId → 会员
+  coachId → 员工(教练)
+  预约前需做冲突检测
+end note
+
+note bottom of Notification
+  <b>双向通知机制</b>
+  memberId = NULL → 全体会员可见
+  memberId ≠ NULL → 指定会员可见
+  每位会员的已读状态存于
+  notification_read 表
+end note
+
+@enduml

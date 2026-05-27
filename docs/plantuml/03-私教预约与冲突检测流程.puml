@@ -1,0 +1,93 @@
+@startuml
+' ============================================================
+' 业务流程3: 私教预约与冲突检测流程
+' ============================================================
+skinparam activityBackgroundColor #E8F5E9
+skinparam activityBorderColor #2E7D32
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+
+title **私教预约与冲突检测流程**
+
+|会员端|
+start
+:会员登录系统;
+:点击导航栏"私教预约";
+
+|系统|
+:GET /api/admin/employees\n加载教练列表（供选择）;
+
+:GET /api/member/pt-bookings\n加载会员已有预约记录;
+
+|会员端|
+:查看"我的预约"列表\n（含状态：BOOKED / CANCELLED）;
+:点击"新增预约"按钮;
+
+:选择教练\n（从教练下拉列表中选择）;
+
+:选择预约日期\n（通过日期选择器）;
+
+:选择时段\n（如 09:00-10:00, 14:00-15:00 等）;
+
+:填写备注（可选）;
+
+:点击"提交预约";
+
+|系统|
+:POST /api/member/pt-bookings\n提交预约请求;
+
+:===== 冲突检测 =====;
+
+:构建 MyBatis-Plus LambdaQueryWrapper;
+
+:查询条件:\n• coach_id = 所选教练\n• booking_date = 所选日期\n• time_slot = 所选时段\n• status = 'BOOKED';
+
+:SELECT COUNT(*)\nFROM pt_booking\nWHERE 上述条件;
+
+if (COUNT > 0?) then (是 —— 存在冲突)
+  :抛出 IllegalArgumentException\n"该时段已被预约，请选择其他时段";
+
+  :返回 400 错误;
+
+  |会员端|
+  :显示错误提示\n"该时段已被预约";
+  :返回重新选择时段;
+
+else (否 —— 无冲突)
+  :设置 status = 'BOOKED';
+
+  :INSERT INTO pt_booking\n(member_id, coach_id, booking_date,\n time_slot, status, notes);
+
+  :返回预约成功;
+
+  |会员端|
+  :提示"私教预约成功";
+  :刷新"我的预约"列表;
+endif
+
+|会员端|
+:查看预约详情;
+
+if (需要取消?) then (是)
+  :点击"取消预约"按钮;
+
+  |系统|
+  :PUT /api/member/pt-bookings/{id}/cancel;
+
+  :UPDATE pt_booking\nSET status = 'CANCELLED';
+
+  :返回取消成功;
+
+  |会员端|
+  :提示"预约已取消";
+  :列表状态更新为"已取消";
+
+else (否)
+  :等待上课;
+endif
+
+stop
+@enduml

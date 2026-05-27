@@ -1,0 +1,104 @@
+@startuml
+' ============================================================
+' 总览: 健身房管理系统 —— 会员与管理员的完整业务流程泳道图
+' ============================================================
+skinparam activityBackgroundColor #F5F5F5
+skinparam activityBorderColor #1E40AF
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+skinparam SwimlaneTitleFontSize 15
+skinparam SwimlaneTitleFontStyle bold
+
+title **健身房管理系统 —— 整体业务泳道图**
+
+|#E3F2FD|会员|
+start
+:访问登录页
+输入账号密码;
+
+:登录成功
+获取 JWT Token;
+
+|#E8F5E9|会员 —— 日常健身|
+:每日签到打卡;
+
+:查看签到日历
+热力图;
+
+:记录训练数据
+(动作/组数/次数);
+
+:查看训练历史;
+
+|#FFF3E0|会员 —— 课程与私教|
+:浏览可用课程;
+
+:报名课程;
+
+:预约私教课
+(选教练/日期/时段);
+
+:查看我的报名
+和预约;
+
+|#F3E5F5|会员 —— 增值服务|
+:提交续费申请
+(选卡类型/时长);
+
+:查看消息通知
+(标记已读);
+
+:使用AI助手
+多轮对话咨询;
+
+stop
+
+|#ECEFF1|系统 —— 认证与拦截|
+:JwtInterceptor
+验证Token + 角色;
+
+:BCrypt 密码校验;
+
+:返回 JWT Token
+(24h有效);
+
+|#E0F7FA|系统 —— 业务规则|
+:签到重复检测\n(同一会员同一天);
+
+:课程容量检查\n(已报人数 < 容量);
+
+:私教冲突检测\n(同一教练+日期+时段);
+
+:续费事务处理\n(@Transactional 原子操作);
+
+:通知全员/定向推送\n(已读/未读跟踪);
+
+:DeepSeek API 调用\n(上下文窗口20条);
+
+:操作日志记录\n(所有 CUD 操作);
+
+|#FFF8E1|管理员|
+start
+:登录管理后台;
+
+:查看仪表盘
+(图表+统计);
+
+:管理会员/员工/器材/课程
+(CRUD 操作);
+
+:审核续费申请
+(批准/拒绝);
+
+:查看签到/训练/预约数据;
+
+:发送系统通知;
+
+:查看操作日志
+(操作追溯);
+
+stop
+@enduml

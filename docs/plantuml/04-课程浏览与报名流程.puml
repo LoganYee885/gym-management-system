@@ -1,0 +1,94 @@
+@startuml
+' ============================================================
+' 业务流程4: 课程浏览与报名流程
+' ============================================================
+skinparam activityBackgroundColor #F3E5F5
+skinparam activityBorderColor #7B1FA2
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+
+title **课程浏览与报名流程**
+
+|会员端|
+start
+:会员登录系统;
+:点击导航栏"课程浏览";
+
+|系统|
+:GET /api/member/courses\n查询所有可用课程;
+
+:SQL 查询:\nSELECT c.*, e.name AS coach_name,\n  (SELECT COUNT(*) FROM enrollment en\n   WHERE en.course_id = c.id\n   AND en.status = 'ENROLLED') AS enrolled_count\nFROM course c\nLEFT JOIN employee e ON c.coach_id = e.id;
+
+:返回课程列表\n含教练名、已报名人数、剩余名额;
+
+|会员端|
+:展示课程卡片列表\n每张卡片显示:\n• 课程名称\n• 教练姓名\n• 上课时间\n• 价格\n• 已报人数/容量\n• "报名"按钮;
+
+:选择一门感兴趣的课程;
+
+if (已报满? enrolledCount >= capacity) then (是)
+  :按钮显示"已满"\n不可报名;
+  stop
+
+else (否)
+
+  :点击"报名"按钮;
+
+  |系统|
+  :POST /api/member/courses/{courseId}/enroll;
+
+  :===== 报名校验 =====;
+
+  :① 检查课程是否存在;
+
+  if (课程存在?) then (否)
+    :返回 400 "课程不存在";
+    stop
+  else (是)
+  endif
+
+  :② 检查是否重复报名\n查询 enrollment 表:\nmember_id AND course_id AND status='ENROLLED';
+
+  if (已报名?) then (是)
+    :返回 400 "您已报名该课程";
+    |会员端|
+    :提示"您已报名该课程，请勿重复报名";
+    stop
+  else (否)
+  endif
+
+  :③ 检查课程容量\ncountEnrolled >= capacity ?;
+
+  if (名额已满?) then (是)
+    :返回 400 "课程名额已满";
+    |会员端|
+    :提示"课程名额已满";
+    stop
+  else (否)
+  endif
+
+  :校验全部通过;
+
+  :INSERT INTO enrollment\n(member_id, course_id, status='ENROLLED',\n enroll_time=now);
+
+  :返回报名成功;
+
+  |会员端|
+  :提示"报名成功";
+
+  :点击导航栏"我的报名";
+endif
+
+|系统|
+:GET /api/member/enrollments\n查询会员所有报名;
+
+:SQL 查询:\nSELECT en.*, m.name AS member_name,\n  c.name AS course_name\nFROM enrollment en\nJOIN member m ON en.member_id = m.id\nJOIN course c ON en.course_id = c.id\nWHERE en.member_id = {currentUserId};
+
+|会员端|
+:展示我的报名列表\n每行显示:\n• 课程名称\n• 报名时间\n• 状态标签\n  - ENROLLED = 已报名（绿色）\n  - CANCELLED = 已取消（灰色）\n  - COMPLETED = 已完成（蓝色）;
+
+stop
+@enduml

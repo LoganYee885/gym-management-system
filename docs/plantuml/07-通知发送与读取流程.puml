@@ -1,0 +1,116 @@
+@startuml
+' ============================================================
+' 业务流程7: 系统通知发送与会员读取流程
+' ============================================================
+skinparam activityBackgroundColor #FFF8E1
+skinparam activityBorderColor #FF8F00
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+
+title **系统通知发送与会员读取流程**
+
+|管理员端 —— 发送通知|
+start
+:管理员登录系统;
+:点击导航栏"通知管理";
+
+|系统|
+:GET /api/admin/notifications?\npage=1&pageSize=10\n加载已发送通知历史;
+
+|管理员端|
+:查看通知历史列表;
+:点击"发送通知"按钮;
+
+:填写通知表单:
+• 通知标题（必填）
+• 通知类型（SYSTEM/COURSE/RENEWAL/PT）
+• 通知内容（必填，支持多行文本）;
+
+:选择发送范围;
+
+if (发送给?) then (全体会员)
+  :选择"全体会员";
+  |系统|
+  :member_id = NULL;
+
+else (指定会员)
+  :搜索并选择目标会员;
+  |系统|
+  :member_id = 所选会员ID;
+endif
+
+|管理员端|
+:点击"发送";
+
+|系统|
+:POST /api/admin/notifications\n{ title, content, type, member_id };
+
+:INSERT INTO notification\n(title, content, type, member_id);
+
+:返回发送成功;
+
+|管理员端|
+:提示"通知发送成功";
+:刷新通知历史列表;
+
+|会员端 —— 接收通知|
+:会员登录系统;
+
+|系统|
+:每次页面加载时\nGET /api/member/notifications/unread-count;
+
+:查询未读计数:\nSELECT COUNT(*)\nFROM notification n\nLEFT JOIN notification_read nr\n  ON n.id = nr.notification_id\n  AND nr.member_id = {myId}\nWHERE (n.member_id IS NULL\n       OR n.member_id = {myId})\n  AND nr.is_read IS NULL;
+
+:返回 unreadCount;
+
+|会员端|
+:导航栏"消息"图标角标\n显示未读数量（红色气泡）;
+
+:点击导航栏"消息通知";
+
+|系统|
+:GET /api/member/notifications\n获取全部通知（含已读/未读标记）;
+
+:SQL 查询:\nSELECT n.*,\n  CASE WHEN nr.is_read = 1\n    THEN 1 ELSE 0 END AS is_read\nFROM notification n\nLEFT JOIN notification_read nr\n  ON n.id = nr.notification_id\n  AND nr.member_id = {myId}\nWHERE n.member_id IS NULL\n   OR n.member_id = {myId}\nORDER BY n.create_time DESC;
+
+:返回通知列表\n每条含 isRead 标记;
+
+|会员端|
+:渲染通知列表;
+:未读通知 → 加粗标题 + 蓝色未读圆点;
+:已读通知 → 正常字重 + 灰色;
+
+if (操作?) then (单条已读)
+  :点击某条通知;
+
+  |系统|
+  :PUT /api/member/notifications/{id}/read;
+
+  :INSERT INTO notification_read\n(notification_id, member_id,\n is_read=1, read_time=now)\nON DUPLICATE KEY UPDATE\n  is_read=1, read_time=now;
+
+  :返回成功;
+
+  |会员端|
+  :该条标记为已读;
+  :未读角标数 -1;
+
+else (全部已读)
+  :点击"全部已读"按钮;
+
+  |系统|
+  :PUT /api/member/notifications/read-all;
+
+  :批量插入已读标记:\nINSERT INTO notification_read\n  (notification_id, member_id, is_read, read_time)\nSELECT n.id, {myId}, 1, now()\nFROM notification n\nWHERE (n.member_id IS NULL\n       OR n.member_id = {myId})\n  AND NOT EXISTS (\n    SELECT 1 FROM notification_read nr\n    WHERE nr.notification_id = n.id\n      AND nr.member_id = {myId}\n  );
+
+  :返回成功;
+
+  |会员端|
+  :全部通知标记为已读;
+  :未读角标归零;
+endif
+
+stop
+@enduml

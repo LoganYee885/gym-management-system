@@ -1,0 +1,106 @@
+@startuml
+' ============================================================
+' 业务流程2: 会员续费与审批流程
+' ============================================================
+skinparam activityBackgroundColor #FFF3E0
+skinparam activityBorderColor #E65100
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+
+title **会员续费与审批流程**
+
+|会员端|
+start
+:会员登录系统;
+:点击导航栏"会员续费";
+
+|系统|
+:GET /api/member/renewals\n加载历史续费记录;
+
+|会员端|
+:查看续费历史（如有）;
+:点击"提交续费申请"按钮;
+
+:选择新卡类型
+- 月卡（MONTH）
+- 季卡（QUARTER）
+- 年卡（YEAR）;
+
+:输入续费时长（月数）\n如月卡×3 = 3个月;
+
+|系统|
+:自动计算金额\n月卡=199, 季卡=499, 年卡=1599;
+
+|会员端|
+:确认续费信息;
+
+|系统|
+:POST /api/member/renewals\n提交续费申请;
+
+:自动填充 oldCardType\n从 member.card_type 读取;
+
+:设置 status = PENDING\n（待管理员审批）;
+
+:INSERT INTO membership_renewal\n(member_id, old_card_type, new_card_type,\n renew_duration, amount, status);
+
+:调用 OperationLogService.log()\n记录操作日志;
+
+:返回申请成功;
+
+|会员端|
+:提示"续费申请已提交\n等待管理员审批";
+
+|管理员端|
+:管理员登录系统;
+:点击导航栏"续费管理";
+
+|系统|
+:GET /api/admin/renewals\n?page=1&pageSize=10&status=PENDING\n加载待审批续费列表;
+
+|管理员端|
+:查看待审批续费列表;
+:选择一条续费申请;
+
+if (决定?) then (批准)
+  :点击"批准"按钮;
+
+  |系统|
+  :PUT /api/admin/renewals/{id}/approve;
+
+  :@Transactional 事务开始;
+
+  :① UPDATE membership_renewal\nSET status = 'APPROVED';
+
+  :② UPDATE member\nSET card_type = newCardType,\n    card_expire = now + renewDuration月;
+
+  :③ INSERT INTO operation_log\n记录操作日志;
+
+  :@Transactional 事务提交;
+
+  :返回批准成功;
+
+  |管理员端|
+  :提示"续费已批准\n会员卡已更新";
+
+else (拒绝)
+  :填写拒绝原因;
+  :点击"拒绝"按钮;
+
+  |系统|
+  :PUT /api/admin/renewals/{id}/reject;
+
+  :UPDATE membership_renewal\nSET status = 'REJECTED',\n    remark = 拒绝原因;
+
+  :INSERT INTO operation_log\n记录操作日志;
+
+  :返回拒绝成功;
+
+  |管理员端|
+  :提示"已拒绝该续费申请";
+endif
+
+stop
+@enduml

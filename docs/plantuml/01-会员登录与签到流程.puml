@@ -1,0 +1,86 @@
+@startuml
+' ============================================================
+' 业务流程1: 会员登录与签到流程
+' ============================================================
+skinparam activityBackgroundColor #E3F2FD
+skinparam activityBorderColor #1E40AF
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #F57F17
+skinparam activityStartColor #4CAF50
+skinparam activityEndColor #F44336
+skinparam defaultFontSize 13
+
+title **会员登录与签到流程**
+
+|会员端|
+start
+:访问会员登录页
+http://localhost:3001/member/login;
+
+:输入账号和密码;
+
+:点击"登录"按钮;
+
+|系统|
+:验证表单字段;
+if (字段完整?) then (否)
+  :显示验证错误提示;
+  stop
+else (是)
+endif
+
+:发送 POST /api/public/login\n{username, password, role:"MEMBER"};
+
+:查询 member 表\n验证 BCrypt 密码;
+
+if (验证通过?) then (否)
+  :返回 code≠200;
+  :显示"账号或密码错误";
+  stop
+else (是)
+endif
+
+:JwtUtil.generateToken(userId, role)\n生成 JWT Token（24h 有效）;
+
+:返回 {token, role, userId, name};
+
+|会员端|
+:authStore.setAuth()\n存储 token 到 localStorage;
+
+:router.push('/member/profile')\n跳转个人中心;
+
+:点击导航栏"签到打卡";
+
+|系统|
+:调用 GET /api/member/checkins/today\n检查今日是否已签到;
+
+if (今日已签到?) then (是)
+  :返回 true;
+  |会员端|
+  :提示"今日已签到";
+else (否)
+  :返回 false;
+  |会员端|
+  :显示签到按钮;
+  :点击"签到"按钮;
+
+  |系统|
+  :POST /api/member/checkins\n插入 check_in 表;
+
+  :设置 checkInDate = today\n设置 checkInTime = now;
+
+  :INSERT INTO check_in\n(member_id, check_in_date, check_in_time);
+
+  :返回成功;
+
+  |会员端|
+  :签到成功提示;
+endif
+
+|会员端|
+:GET /api/member/checkins?month=2026-05\n加载月度签到数据;
+
+:渲染签到日历热力图\n(已签到=绿色, 未签到=灰色);
+
+stop
+@enduml
