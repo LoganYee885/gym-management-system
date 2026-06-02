@@ -71,8 +71,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { bookPt, getMyPtBookings, cancelPtBooking } from '@/api/ptbooking'
-import { getEmployees } from '@/api/admin'
+import { bookPt, getMyPtBookings, cancelPtBooking, getCoaches } from '@/api/ptbooking'
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -112,8 +111,8 @@ async function handleCancel(id: number) {
 
 async function loadCoaches() {
   try {
-    const res = await getEmployees({ page: 1, pageSize: 100 })
-    coaches.value = res.data.records
+    const res = await getCoaches()
+    coaches.value = res.data
   } catch { /* handled */ }
 }
 

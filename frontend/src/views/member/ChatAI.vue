@@ -54,6 +54,13 @@
             <span>{{ msg.role === 'user' ? authStore.name || '我' : 'AI 助手' }}</span>
           </div>
           <div class="message-bubble">{{ msg.content }}</div>
+          <div v-if="msg.role === 'assistant' && msg.suggestions && msg.suggestions.length > 0 && i === lastAssistantIndex"
+               class="suggestions-box">
+            <div class="suggest-label">💡 你可能还想问：</div>
+            <div class="suggest-chips">
+              <span class="hint-chip" v-for="s in msg.suggestions" :key="s" @click="sendHint(s)">{{ s }}</span>
+            </div>
+          </div>
         </div>
         <div v-if="sending" class="message-item assistant">
           <div class="message-meta">
@@ -87,20 +94,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { Promotion, Plus, Close } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { chatAsk, getChatSessions, getChatMessages, deleteChatSession } from '@/api/member'
 import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
-const messages = ref<{ role: string; content: string }[]>([])
+const messages = ref<{ role: string; content: string; suggestions?: string[] }[]>([])
 const inputMsg = ref('')
 const sending = ref(false)
 const chatBox = ref<HTMLElement>()
 const currentSessionId = ref<number | null>(null)
 const sessions = ref<any[]>([])
 const sessionsLoading = ref(false)
+
+const lastAssistantIndex = computed(() => {
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    if (messages.value[i].role === 'assistant') return i
+  }
+  return -1
+})
 
 const hints = [
   '如何制定减脂计划？',
@@ -135,9 +149,9 @@ async function handleSend() {
     const sessionId = res.data.sessionId
     if (sessionId) {
       currentSessionId.value = sessionId
-      loadSessions() // refresh session list title
+      loadSessions()
     }
-    messages.value.push({ role: 'assistant', content: reply })
+    messages.value.push({ role: 'assistant', content: reply, suggestions: res.data.suggestions || [] })
   } catch { /* handled */ } finally {
     sending.value = false
     await scrollToBottom()
@@ -205,6 +219,26 @@ onMounted(loadSessions)
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: var(--shadow-sm);
+}
+
+/* ---- Hint chip (shared) ---- */
+.hint-chip {
+  padding: 8px 16px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-regular);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+}
+.hint-chip:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background: rgba(64, 158, 255, 0.08);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.15);
 }
 
 /* ---- Sidebar ---- */
@@ -312,23 +346,23 @@ onMounted(loadSessions)
   padding: 13px 20px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-light);
+}
 
-  .chat-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+.chat-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
-    .chat-ai-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #667eea, #764ba2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-    }
-  }
+.chat-ai-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
 }
 
 .chat-messages {
@@ -346,34 +380,17 @@ onMounted(loadSessions)
   height: 100%;
   color: var(--text-muted);
   gap: 16px;
+}
 
-  .placeholder-icon { font-size: 56px; opacity: 0.6; }
-  .placeholder-text { font-size: 14px; }
+.placeholder-icon { font-size: 56px; opacity: 0.6; }
+.placeholder-text { font-size: 14px; }
 
-  .placeholder-hints {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
-    margin-top: 8px;
-
-    .hint-chip {
-      padding: 6px 14px;
-      background: #fff;
-      border: 1px solid var(--border-color);
-      border-radius: 20px;
-      font-size: 12px;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all var(--transition-fast);
-
-      &:hover {
-        border-color: var(--primary-color);
-        color: var(--primary-color);
-        background: #ecf5ff;
-      }
-    }
-  }
+.placeholder-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 8px;
 }
 
 .message-item {
@@ -381,71 +398,79 @@ onMounted(loadSessions)
   display: flex;
   flex-direction: column;
   animation: msgSlideIn 0.3s ease;
+}
 
-  &.user {
-    align-items: flex-end;
-    .message-bubble {
-      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
-      color: #fff;
-      border-bottom-right-radius: 4px;
-    }
-    .message-meta { flex-direction: row-reverse; }
-  }
+.message-item.user {
+  align-items: flex-end;
+}
 
-  &.assistant {
-    align-items: flex-start;
-    .message-bubble {
-      background: #fff;
-      border: 1px solid var(--border-color);
-      border-bottom-left-radius: 4px;
-      box-shadow: var(--shadow-sm);
-    }
-  }
+.message-item.user .message-bubble {
+  background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
 
-  .message-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-    font-size: 12px;
-    color: var(--text-muted);
+.message-item.user .message-meta {
+  flex-direction: row-reverse;
+}
 
-    .message-avatar {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-    }
-  }
+.message-item.assistant {
+  align-items: flex-start;
+}
 
-  .message-bubble {
-    max-width: 72%;
-    padding: 12px 16px;
-    border-radius: 16px;
-    font-size: 14px;
-    line-height: 1.65;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
+.message-item.assistant .message-bubble {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow-sm);
+}
+
+.message-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.message-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.message-bubble {
+  max-width: 72%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .typing-indicator {
   display: flex;
   gap: 5px;
   padding: 14px 18px;
-  span {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: #c0c4cc;
-    animation: typingBounce 1.4s ease infinite both;
-    &:nth-child(1) { animation-delay: 0s; }
-    &:nth-child(2) { animation-delay: 0.2s; }
-    &:nth-child(3) { animation-delay: 0.4s; }
-  }
 }
+
+.typing-indicator span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c0c4cc;
+  animation: typingBounce 1.4s ease infinite both;
+}
+
+.typing-indicator span:nth-child(1) { animation-delay: 0s; }
+.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
 
 .chat-input-area {
   padding: 14px 20px;
@@ -454,6 +479,27 @@ onMounted(loadSessions)
   display: flex;
   gap: 12px;
   align-items: flex-end;
+}
+
+.suggestions-box {
+  margin-top: 10px;
+  margin-left: 34px;
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+}
+
+.suggest-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.suggest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 @keyframes msgSlideIn {

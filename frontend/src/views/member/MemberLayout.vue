@@ -66,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
 import { Bell, Sunny, Moon } from '@element-plus/icons-vue'
@@ -91,7 +91,10 @@ function handleLogout() {
   router.push('/member/login')
 }
 
-onMounted(() => { loadUnread(); setInterval(loadUnread, 30000) })
+let unreadTimer: ReturnType<typeof setInterval> | null = null
+
+onMounted(() => { loadUnread(); unreadTimer = setInterval(loadUnread, 30000) })
+onUnmounted(() => { if (unreadTimer) clearInterval(unreadTimer) })
 </script>
 
 <style scoped>

@@ -113,6 +113,7 @@ public class AdminServiceImpl implements AdminService {
     @Override
     public void addMember(Member member) {
         member.setPassword(passwordEncoder.encode(member.getPassword()));
+        member.setId(null);
         memberMapper.insert(member);
     }
 
@@ -149,6 +150,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public void addEmployee(Employee employee) {
+        employee.setId(null);
         employeeMapper.insert(employee);
     }
 
@@ -180,6 +182,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public void addEquipment(Equipment equipment) {
+        equipment.setId(null);
         equipmentMapper.insert(equipment);
     }
 
@@ -223,6 +226,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public void addCourse(Course course) {
+        course.setId(null);
         courseMapper.insert(course);
     }
 

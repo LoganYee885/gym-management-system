@@ -1,5 +1,8 @@
 import request from './request'
 
+export function getCoaches() {
+  return request.get('/member/coaches')
+}
 export function bookPt(data: any) {
   return request.post('/member/pt-bookings', data)
 }

@@ -20,6 +20,7 @@ public interface MemberService {
     List<ChatMessage> getMessages(Long sessionId);
     void deleteSession(Long memberId, Long sessionId);
     String chat(Long memberId, Long sessionId, String message);
+    List<String> suggest(Long memberId, Long sessionId, String lastReply);
 
     // Check-in
     void checkIn(Long memberId);
@@ -37,6 +38,7 @@ public interface MemberService {
     List<MembershipRenewal> getMyRenewals(Long memberId);
 
     // PT Booking
+    List<Employee> getCoaches();
     void bookPt(Long memberId, PtBooking booking);
     List<PtBooking> getMyPtBookings(Long memberId);
     void cancelPtBooking(Long memberId, Long bookingId);
@@ -49,4 +51,5 @@ public interface MemberService {
 
     // Avatar
     void uploadAvatar(Long memberId, String avatarBase64);
+    void resetAvatar(Long memberId);
 }

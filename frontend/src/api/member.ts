@@ -22,6 +22,9 @@ export function getMyEnrollments() {
 export function uploadAvatar(avatar: string) {
   return request.post('/member/avatar', { avatar })
 }
+export function resetAvatar() {
+  return request.delete('/member/avatar')
+}
 export function createChatSession() {
   return request.post('/member/chat/session')
 }

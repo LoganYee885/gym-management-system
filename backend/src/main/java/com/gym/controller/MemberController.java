@@ -84,9 +84,18 @@ public class MemberController {
         List<ChatSession> sessions = memberService.getSessions(memberId);
         Long sessionId = sessions.isEmpty() ? null : sessions.get(0).getId();
 
+        // 生成追问建议
+        List<String> suggestions;
+        try {
+            suggestions = memberService.suggest(memberId, sessionId, reply);
+        } catch (Exception e) {
+            suggestions = List.of();
+        }
+
         Map<String, Object> data = new HashMap<>();
         data.put("reply", reply);
         data.put("sessionId", sessionId);
+        data.put("suggestions", suggestions);
         return Result.ok(data);
     }
 
@@ -146,6 +155,11 @@ public class MemberController {
     }
 
     // ============ PT Booking ============
+    @GetMapping("/coaches")
+    public Result<List<Employee>> getCoaches() {
+        return Result.ok(memberService.getCoaches());
+    }
+
     @PostMapping("/pt-bookings")
     public Result<?> bookPt(@RequestBody PtBooking booking, HttpServletRequest request) {
         memberService.bookPt(getMemberId(request), booking);
@@ -190,6 +204,12 @@ public class MemberController {
     @PostMapping("/avatar")
     public Result<?> uploadAvatar(@RequestBody Map<String, String> body, HttpServletRequest request) {
         memberService.uploadAvatar(getMemberId(request), body.get("avatar"));
+        return Result.ok();
+    }
+
+    @DeleteMapping("/avatar")
+    public Result<?> resetAvatar(HttpServletRequest request) {
+        memberService.resetAvatar(getMemberId(request));
         return Result.ok();
     }
 }

@@ -1,6 +1,7 @@
 package com.gym.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.gym.entity.*;
 import com.gym.mapper.*;
 import com.gym.service.MemberService;
@@ -12,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -204,6 +204,22 @@ public class MemberServiceImpl implements MemberService {
         return reply;
     }
 
+    @Override
+    public List<String> suggest(Long memberId, Long sessionId, String lastReply) {
+        List<DeepSeekClient.ChatMessage> messages = new ArrayList<>();
+        messages.add(new DeepSeekClient.ChatMessage("system",
+                "你是一个对话延续助手。根据 AI 助手的回答，生成 3 个用户可能感兴趣的追问。" +
+                "要求：每个问题不超过 20 个字，与健身/饮食/健康相关，直白易懂。纯文本输出，每行一个，不要序号。"));
+        messages.add(new DeepSeekClient.ChatMessage("user",
+                "AI 助手说了：\"" + lastReply.substring(0, Math.min(lastReply.length(), 500)) + "\"\n\n请给出 3 个追问："));
+        String raw = deepSeekClient.chat(messages);
+        return List.of(raw.split("\n")).stream()
+                .map(String::strip)
+                .filter(s -> !s.isEmpty())
+                .limit(3)
+                .collect(Collectors.toList());
+    }
+
     // ============ Check-in ============
     @Override
     public void checkIn(Long memberId) {
@@ -218,7 +234,7 @@ public class MemberServiceImpl implements MemberService {
         CheckIn ci = new CheckIn();
         ci.setMemberId(memberId);
         ci.setCheckInDate(today);
-        ci.setCheckInTime(LocalTime.now());
+        ci.setCheckInTime(LocalDateTime.now());
         checkInMapper.insert(ci);
     }
 
@@ -298,6 +314,14 @@ public class MemberServiceImpl implements MemberService {
     }
 
     // ============ PT Booking ============
+    @Override
+    public List<Employee> getCoaches() {
+        return employeeMapper.selectList(
+                new LambdaQueryWrapper<Employee>()
+                        .like(Employee::getPosition, "教练")
+                        .orderByAsc(Employee::getId));
+    }
+
     @Override
     public void bookPt(Long memberId, PtBooking booking) {
         Long count = ptBookingMapper.selectCount(
@@ -399,5 +423,12 @@ public class MemberServiceImpl implements MemberService {
             member.setAvatar(avatarBase64);
             memberMapper.updateById(member);
         }
+    }
+
+    @Override
+    public void resetAvatar(Long memberId) {
+        memberMapper.update(null, new LambdaUpdateWrapper<Member>()
+                .eq(Member::getId, memberId)
+                .set(Member::getAvatar, null));
     }
 }

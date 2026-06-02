@@ -1,11 +1,26 @@
-# 依赖包
+# Dependencies
 node_modules/
 
-# IDE/系统临时文件
+# Build output
+backend/target/
+frontend/dist/
+
+# IDE / System
 .claude/
 .vscode/
+.idea/
+*.iml
 *.log
+.DS_Store
 
-# 环境配置文件
+# Environment
 .env
 .env.local
+
+# External reference projects
+animated-login-original/
+
+# Generated / report files
+report2202400419/
+*.py
+*.pptx

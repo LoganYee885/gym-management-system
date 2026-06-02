@@ -23,18 +23,25 @@ request.interceptors.response.use(
   (response) => {
     const data = response.data
     if (data.code !== 200) {
-      ElMessage.error(data.msg || '请求失败')
       if (data.code === 401) {
         const authStore = useAuthStore()
         authStore.logout()
         router.push('/member/login')
+      } else {
+        ElMessage.error(data.msg || '请求失败')
       }
       return Promise.reject(new Error(data.msg))
     }
     return data
   },
   (error) => {
-    ElMessage.error(error.message || '网络异常')
+    if (error.response?.status === 401) {
+      const authStore = useAuthStore()
+      authStore.logout()
+      router.push('/member/login')
+    } else {
+      ElMessage.error(error.message || '网络异常')
+    }
     return Promise.reject(error)
   }
 )

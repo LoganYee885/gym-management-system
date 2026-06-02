@@ -112,7 +112,7 @@ function openDialog(row?: any) {
     Object.assign(form, row)
   } else {
     isEdit.value = false
-    Object.assign(form, { name: '', coachId: null, time: '', capacity: 20, price: 0, description: '' })
+    Object.assign(form, { id: undefined, name: '', coachId: null, time: '', capacity: 20, price: 0, description: '' })
   }
   dialogVisible.value = true
 }

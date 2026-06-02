@@ -20,6 +20,7 @@
                   <input type="file" accept="image/*" @change="handleAvatarChange" hidden />
                   <span>更换头像</span>
                 </label>
+                <span class="avatar-reset-btn" @click="handleResetAvatar">重置</span>
               </div>
             </el-form-item>
             <el-form-item label="会员账号">
@@ -87,8 +88,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { getProfile, updateProfile, uploadAvatar } from '@/api/member'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { getProfile, updateProfile, uploadAvatar, resetAvatar } from '@/api/member'
 import { cardTypeMap } from '@/utils'
 
 const loading = ref(false)
@@ -118,16 +119,36 @@ async function loadProfile() {
 function handleAvatarChange(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
-  const reader = new FileReader()
-  reader.onload = async () => {
-    const base64 = reader.result as string
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('图片不能超过 5MB')
+    return
+  }
+  const img = new Image()
+  img.onload = async () => {
+    const canvas = document.createElement('canvas')
+    const max = 200
+    let w = img.width, h = img.height
+    if (w > h) { w = max; h = Math.round(img.height * max / img.width) }
+    else { h = max; w = Math.round(img.width * max / img.height) }
+    canvas.width = w; canvas.height = h
+    canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
+    const base64 = canvas.toDataURL('image/jpeg', 0.8)
     avatarPreview.value = base64
     try {
       await uploadAvatar(base64)
       ElMessage.success('头像已更新')
     } catch { /* handled */ }
   }
-  reader.readAsDataURL(file)
+  img.src = URL.createObjectURL(file)
+}
+
+async function handleResetAvatar() {
+  try {
+    await ElMessageBox.confirm('确定要重置头像吗？', '提示', { type: 'warning' })
+    await resetAvatar()
+    avatarPreview.value = ''
+    ElMessage.success('头像已重置')
+  } catch { /* cancelled */ }
 }
 
 async function handleSave() {
@@ -194,4 +215,11 @@ onMounted(loadProfile)
 }
 
 .avatar-upload-btn:hover { opacity: 0.7; }
+.avatar-reset-btn {
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  margin-left: 8px;
+}
+.avatar-reset-btn:hover { color: var(--el-color-danger); }
 </style>

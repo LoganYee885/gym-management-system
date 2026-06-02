@@ -134,7 +134,7 @@ function openDialog(row?: any) {
     Object.assign(form, row, { password: '' })
   } else {
     isEdit.value = false
-    Object.assign(form, { username: '', password: '', name: '', phone: '', age: null, gender: '', cardType: 'TIME', cardExpire: '' })
+    Object.assign(form, { id: undefined, username: '', password: '', name: '', phone: '', age: null, gender: '', cardType: 'TIME', cardExpire: '' })
   }
   dialogVisible.value = true
 }
